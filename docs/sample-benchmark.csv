@@ -1,0 +1,51 @@
+type,content,expected
+url,https://www.google.com,safe
+url,https://github.com/anthropics,safe
+url,https://www.paypal.com/signin,safe
+url,https://www.bbc.co.uk/news,safe
+url,https://www.fnb.co.za/,safe
+url,https://en.wikipedia.org/wiki/Phishing,safe
+url,https://paypa1-security.com.verify-billing.xyz/login,scam
+url,http://185.220.101.5:8080/account/verify,scam
+url,https://paypal.com.security-notice.xyz/signin,scam
+url,http://bit.ly/3xYz-claim-prize,scam
+url,https://rnicrosoft-support.top/login,scam
+url,https://secure-login@evil-site.xyz/,scam
+url,https://absa-online-banking.click/verify,scam
+sms,Hey! Are we still on for lunch at 1pm tomorrow?,safe
+sms,Your Uber is arriving in 2 minutes. Look for a white Toyota.,safe
+sms,Reminder: dentist appointment tomorrow at 10:00. Reply YES to confirm.,safe
+sms,Can you send me the notes from class when you get a chance?,safe
+sms,I installed the npm package and the tests pass now.,safe
+sms,USPS: Your package could not be delivered due to an unpaid postage fee. Update your delivery address immediately at https://usps-redeliver-parcel.top/tracking,scam
+sms,SECURITY ALERT: unauthorized transaction on your debit card. Call our fraud department immediately or enter your OTP verification code to block the card.,scam
+sms,Congratulations you won a free gift card! Claim reward now: http://win-prize.click/claim,scam
+sms,Your parcel is held at customs. Pay the R25 customs fee now at http://bit.ly/abc123 or it will be returned.,scam
+sms,FNB: your account is suspended. Verify your account immediately at http://fnb-secure-verify.xyz,scam
+sms,Your SARS refund is pending. Confirm your identity at http://sars-refund-claim.top to receive your tax refund.,scam
+sms,Final notice: install AnyDesk so our remote support team can fix your account immediately.,scam
+email,"From: notifications@github.com
+Subject: A new public key was added to your account
+
+Hi, an SSH key was added to your GitHub account. Review it at https://github.com/settings/keys. Thanks, The GitHub Team",safe
+email,"From: no-reply@accounts.google.com
+Subject: Security alert
+
+A new sign-in on Windows. If this was you, no action is needed. https://myaccount.google.com/notifications",safe
+email,"From: team@slack.com
+Subject: Your weekly summary
+
+Here is what happened in your workspace this week. https://slack.com/intl/en-za/",safe
+email,"From: security@paypa1-security-notice.xyz
+Reply-To: harvest@mailbox.ru
+Subject: URGENT: account locked
+
+Dear Customer, your account is suspended. Verify your password within 24 hours: https://paypa1.com.security-notice.xyz/signin",scam
+email,"From: billing@micr0soft-support.top
+Subject: Final notice: payment declined
+
+Your payment was declined. Update your card number immediately: http://micr0soft-support.top/billing",scam
+email,"From: it-helpdesk@company-portal.work
+Subject: Action required
+
+Dear user, click here to verify your account and enter your credentials before your mailbox is deactivated: http://company-portal.work/login",scam

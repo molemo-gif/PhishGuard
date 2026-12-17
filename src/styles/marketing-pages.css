@@ -1,0 +1,44 @@
+/* Additions for pages that did not exist in the Figma file (contact, legal), plus small accessibility fixes. */
+.mk .page-offset { padding-top: 76px; }
+
+.mk .contact-section { background: linear-gradient(135deg, #fff 45%, #f3faf6 100%); min-height: 70vh; }
+.mk .contact-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 80px; align-items: start; }
+.mk .contact-points { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 12px; color: var(--body); font-size: 14px; }
+.mk .contact-points li { display: flex; gap: 10px; align-items: flex-start; }
+.mk .contact-points svg { color: var(--green); margin-top: 2px; flex: none; }
+.mk .contact-card { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 32px; display: grid; gap: 18px; box-shadow: 0 18px 50px #1118270d; }
+.mk .contact-card .button { justify-self: start; border: 0; }
+.mk .contact-card .button:disabled { opacity: .6; cursor: progress; transform: none; }
+.mk .form-field { display: grid; gap: 7px; }
+.mk .form-field label { font-size: 13px; font-weight: 700; color: var(--ink); }
+.mk .form-input { width: 100%; border: 1px solid #d7ded9; border-radius: 8px; padding: 12px 14px; font: inherit; font-size: 15px; color: var(--ink); background: #fff; }
+.mk .form-input:focus { outline: 3px solid #16a36a33; border-color: var(--green); }
+.mk textarea.form-input { resize: vertical; min-height: 140px; line-height: 1.55; }
+.mk .form-error { color: #b42318; font-size: 14px; margin: 0; }
+.mk .form-success { text-align: center; justify-items: center; padding: 56px 32px; }
+.mk .form-success h3 { font-size: 24px; font-weight: 750; }
+.mk .form-success p { color: var(--body); margin: 0; }
+.mk .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.mk .legal-section { background: #fff; }
+.mk .legal { max-width: 780px; }
+.mk .legal h1 { font-size: clamp(34px, 4vw, 48px); font-weight: 780; letter-spacing: -.04em; line-height: 1.1; }
+.mk .legal h2 { font-size: 21px; font-weight: 750; letter-spacing: -.02em; margin: 40px 0 12px; }
+.mk .legal p, .mk .legal li { color: var(--body); line-height: 1.75; font-size: 16px; }
+.mk .legal ul { padding-left: 22px; display: grid; gap: 8px; margin: 0; }
+.mk .legal a { color: var(--green-dark); text-decoration: underline; }
+.mk .legal-meta { color: #667085; font-size: 14px; margin-top: 10px; }
+.mk .legal-draft { background: #fffaeb; border: 1px solid #fedf89; border-radius: 10px; padding: 14px 16px; color: #7a4b00 !important; font-size: 14px !important; margin: 24px 0; }
+
+/* Footer text in the Figma file was 8px; make it readable and keep contrast on the dark background. */
+.mk .footer-bottom { font-size: 12px; color: #93a79d; }
+.mk .footer-bottom span:nth-child(2) { color: #a9c4b6; }
+.mk .footer-bottom i.status-warn { background: var(--orange); }
+
+@media (max-width: 900px) {
+  .mk .contact-grid { grid-template-columns: 1fr; gap: 40px; }
+  .mk .contact-card { padding: 22px; }
+}
+
+/* The "Most popular" ribbon on the featured plan overlapped the "For you" group label. */
+.mk .pricing-labels, .mk .pricing-label { margin-bottom: 30px; }
