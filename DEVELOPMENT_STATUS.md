@@ -2,15 +2,15 @@
 
 **Last Updated:** 2026-12-18  
 **Current Branch:** `develop`  
-**Current Phase:** **Phase 0 — Repo, DB Engineering & Security Baseline** *(Database audit & Staging prep scripts complete; awaiting R0 Staging Postgres target to run migrations `009`–`010` and `npm run test:db`)*  
-**Production Safety Status:** **Production (`vkagegmbvixoxawprfwq`) untouched**; zero application runtime code modified; zero secrets exposed.
+**Current Phase:** **Phase 0 — Staging Database Operational** *(Staging `phishguard-staging` provisioned on Free plan; migrations `001`–`010` applied, verified, seeded and integration-tested; `PG-003` complete. Remaining Phase 0: `PG-001` ESLint/Prettier + CI, `PG-004` health probe/logging, and `PG-002` items blocked by the Free plan or by Production change approval.)*  
+**Production Safety Status:** **Production (`vkagegmbvixoxawprfwq`, `eu-west-2`) untouched** — no DDL, data, or auth-setting changes were made to Production; zero application runtime code modified; zero secrets committed or printed.
 
 ---
 
 ## 1. Locked Stakeholder Decisions (B1–B5)
 
 1. **B1 — Payment Provider:** **Paystack (ZAR)** selected over PayFast. **Sandbox / Test Mode integration only** until explicit Go-Live approval. (`subscriptions.billing_provider` and `billing_events.provider` in `001_core_tables.sql` already permit `'paystack'`).
-2. **B2 — Database & Environments (R0 Budget):** Keep production Supabase (`vkagegmbvixoxawprfwq`, `eu-west-2`) strictly protected. Budget is **R0**; all migrations and integration tests must run on a free-tier Staging Supabase project or local Postgres/Supabase CLI.
+2. **B2 — Database & Environments (R0 Budget):** Keep production Supabase (`vkagegmbvixoxawprfwq`, `eu-west-2`) strictly protected. Budget is **R0**; all migrations and integration tests run on the free-tier Staging Supabase project (`ghmjcrqqwhltplqgmjsa`, `eu-west-2`) or local Postgres/Supabase CLI.
 3. **B3 — Threat Intelligence Licensing:** Prioritize free commercial-permissive resources for `v2.1`:
    - **Approved to integrate/evaluate:** **RDAP**, **DNS (`MX`/`NS`/`TXT` SPF & DMARC)**, **Email Header Auth (`SPF`/`DKIM`/`DMARC`)**, and **PhishTank** (commercial use permitted free of charge; new `app_key` registration disabled so evaluate public feed dump caching).
    - **Strictly Excluded:** **Google Safe Browsing** (non-commercial restriction), **OpenPhish Community Feed** (explicitly prohibits commercial product/customer-protection use), and **URLhaus Community API** (requires paid commercial/Spamhaus API license for commercial security products).
@@ -21,85 +21,74 @@
 
 ---
 
-## 2. Comprehensive Database Audit Findings (Verified Read-Only Against Production)
+## 2. Staging Environment Established (2026-12-17/18)
 
-### 2.1 Migrations `001`–`008` vs. Live Production Schema (`vkagegmbvixoxawprfwq`, Postgres `17.12`)
-Read-only queries against `pg_class`, `pg_indexes`, `pg_policies`, `pg_trigger`, `pg_proc`, `pg_constraint`, `pg_extension`, `cron.job`, and `information_schema` confirmed:
-- **Tables & RLS:** All **20 tables** (`19` in `public`, `1` in `private.invitation_tokens`) match `001`–`008` 1:1 and have `RLS` enabled (`relrowsecurity = true`).
-- **Constraints, Foreign Keys, Triggers, Indexes, Cron:** All `CHECK`/`UNIQUE`/`FK` constraints, all **25 triggers** (including `auth.users` triggers `on_auth_user_created` and `on_auth_user_updated`), all **63 indexes**, `pg_cron` job `phishguard-retention` (`15 0 * * *`), and extensions (`pg_cron`, `pgcrypto` in `extensions`, `uuid-ossp`, `supabase_vault`, `pg_stat_statements`) match `001`–`008` 1:1.
-- **Live Data Snapshot (Non-PII):** `plans` (`3` rows: `free`, `personal`, `team`), `subscriptions` (`2` rows on `free`, `0` on `personal`/`team`), `feature_flags` (`8` rows; `billing_enabled=false`, `team_plans=false`, `organisations=true`), `platform_settings` (`9` rows; `admin_require_mfa=true`, `billing_grace_days=3`), `platform_admins` (`0` rows).
-
-### 2.2 Origin & Implications of the `pro` vs `personal` Plan Discrepancy
-- **Origin:** `20261202213518_002_helpers_triggers_seed.sql` inserted row `39b9c10a-7526-4317-adde-3c64fc3e9423` with `code = 'pro', name = 'Pro'` at `2026-12-02 21:35:18.040686+00`. On **`2026-12-05 19:51:42.442985+00`** (~12.5 hours after `008_contact_messages`), that row's `code` and `name` were updated manually in the live database to `'personal'` / `'Personal'` without a migration file.
-- **Implications:**
-  - `src/pages/auth/SignupPage.jsx` (`params.get("plan") === "personal"`) and `src/marketing/sections.jsx` (`/signup?plan=personal`) depend on `code = 'personal'`.
-  - Any fresh Staging/local DB created from `001`–`008` would have `code = 'pro'` and break Personal plan lookups / Paystack checkout (`PG-301`) unless reconciled.
-- **Resolution Prepared (Unapplied):** [`supabase/migrations/20261218001000_009_reconcile_personal_plan.sql`](./supabase/migrations/20261218001000_009_reconcile_personal_plan.sql) idempotently updates `'pro'` → `'personal'` on fresh DBs and safely no-ops on Production. **Status: Prepared, NOT applied to production, NOT yet tested on Staging.**
-
-### 2.3 Additional Security, Privilege & Logic Issues Identified
-1. **`006` Function Privilege Leak (`pg_proc` verified):** `private.profile_delete_cleanup()` (created in `006`, after `004` ran `alter default privileges`) currently has `anon_exec = true` and `auth_exec = true` on live DB. Trigger functions are not RPC-callable via PostgREST, but `EXECUTE` should be revoked from `public, anon, authenticated` (included in migration `010`).
-2. **Duplicate Permissive RLS Policies (`get_advisors` verified):** **10 tables** (`audit_logs`, `organisation_invitations`, `organisation_memberships`, `organisations`, `plans`, `profiles`, `subscriptions`, `system_incidents`, `system_notifications`, `usage_periods`) have 2–3 permissive `SELECT` policies for `authenticated`. Consolidated into single policies in migration `010` *(Untested until Staging)*.
-3. **Paystack Index Gap (`PG-301`):** `subscriptions` indexes `(billing_provider, external_subscription_id)` but lacks an index on `(billing_provider, external_customer_id)` for customer/webhook lookups (included in migration `010`).
-4. **Auth Leaked Password Protection OFF (`get_advisors` verified):** HaveIBeenPwned leaked password protection is disabled in Supabase Auth Dashboard (`vkagegmbvixoxawprfwq`). Must be enabled in Staging and Production Auth settings.
-5. **`private.effective_plan()` Grace-Period Bug for `PG-301`:** `002_helpers_triggers_seed.sql` only grants the 3-day `billing_grace_days` window when `v_sub.status in ('active','trialing')`. If Paystack webhook handling sets a subscription to `'past_due'` on a failed renewal, `effective_plan()` will immediately downgrade the user to `free`. **Action:** Account for this in `PG-301` webhook state mapping or add a future migration.
-6. **`scans_delete_own` Org Scan Policy for `PG-501`:** `004_rls_and_grants.sql` allows `user_id = auth.uid()` to delete any scan they submitted, even if `organisation_id IS NOT NULL`. Confirm/restrict to `organisation_id is null` during `PG-501` before v2.2 org launch.
-7. **`contact_messages` Retention Setting:** `008_contact_messages.sql` hardcodes `'365 days'` inside `private.purge_expired_data()` instead of reading `platform_settings`. Low priority, track for cleanup.
-8. **4 Tables with RLS Enabled & Zero Policies (Intentional):** `private.invitation_tokens`, `public.billing_events`, `public.platform_admins`, `public.scan_contents` intentionally have RLS enabled with zero policies (deny-all to `anon`/`authenticated`; `service_role` / `SECURITY DEFINER` only).
+- **Project slot check:** Supabase Management API confirmed the unused MenuQR project (`azkrnnkffiotncpygvna`) was deleted; only Production `phishguard` remained, freeing the second free-tier slot in org `oqcnxfqfijdhmiropbnj` (`MenuTap`, `tier_free`, R0).
+- **Staging project:** `phishguard-staging` — ref **`ghmjcrqqwhltplqgmjsa`**, region **`eu-west-2`** (same as Production; nearest available region, `af-south-1` not offered), plan **Free (R0)**, PostgreSQL `17.12`, status `ACTIVE_HEALTHY`.
+- **Production preserved:** Production `vkagegmbvixoxawprfwq` was only read via project listing (`ACTIVE_HEALTHY`); no Production SQL, schema, data, or auth settings were modified.
+- **Credentials (never committed/printed):** Staging URL, anon key, service-role key, DB password, and Management API token are stored only in the gitignored `.env.staging` file (verified ignored by `.gitignore` rule `.env.*`). `tests/db.integration.test.js` and `scripts/seed-staging.mjs` consume `STAGING_SUPABASE_*` and hard-block the Production ref.
+- **Staging Auth configuration:** TOTP MFA enrollment/verification confirmed working; `mailer_autoconfirm = false` (email confirmation on); `password_min_length = 8`. HaveIBeenPwned leaked-password protection returned HTTP `402 entitlement_required` (Pro-only feature) and was left off to respect R0.
 
 ---
 
-## 3. Completed Work (Do Not Repeat)
+## 3. Database Audit Findings & Current Status
 
-- **Phase 0 Repo & Handover (`PG-001` partial):** Git initialized (`main` + `develop`), `.gitignore` verified excluding `.env.local`, `AGENTS.md`, `DEVELOPMENT_STATUS.md`, `TASKS.md`, and `docs/DATABASE.md` authored.
-- **Migrations Exported & Drafted (`PG-002` partial):**
-  - `001`–`008` exported verbatim from live Postgres into `supabase/migrations/`.
-  - `20261218001000_009_reconcile_personal_plan.sql` authored *(unapplied, untested)*.
-  - `20261218002000_010_security_and_rls_hardening.sql` authored *(unapplied, untested)*.
-- **Staging Initialization & Verification Tooling Prepared (Zero Runtime App Changes):**
-  - [`supabase/verify_schema.sql`](./supabase/verify_schema.sql): Read-only SQL assertion script verifying all 20 RLS tables, `personal` plan reconciliation, privileges, policy consolidation, and `pg_cron`.
-  - [`supabase/seed.staging.sql`](./supabase/seed.staging.sql) & [`scripts/seed-staging.mjs`](./scripts/seed-staging.mjs): 100% synthetic staging seed scripts (hard-blocks `vkagegmbvixoxawprfwq`).
-  - [`tests/db.integration.test.js`](./tests/db.integration.test.js) (`npm run test:db`): Real Postgres integration tests (plans, RLS isolation, 8-way concurrent `start_scan` quota atomicity, `complete_scan`/`fail_scan` auth boundaries & refund, `get_my_platform_role`, `deleteUser` cascade). **Currently skips cleanly until Staging env vars are provided; NOT yet executed against live Staging Postgres.**
-- **Baseline Checks Verified:** `npm test` passes **29/29** (engine + mocked API tests); `npm run build` succeeds (with `AdminTestingPage` 1,053.49 kB chunk warning).
+### 3.1 Migrations `001`–`008` Baseline (Verified on Staging)
+- Applied sequentially to fresh Staging with zero errors. All **20 tables** (`19` `public`, `1` `private.invitation_tokens`) created with RLS enabled; constraints, FKs, indexes, triggers, functions, `pg_cron` job `phishguard-retention` (`15 0 * * *`), plans/settings/flags seed rows, and `auth.users` bootstrap/update triggers all present.
 
----
+### 3.2 `pro` vs `personal` Plan Discrepancy — Resolved on Staging
+- **Origin:** `002_helpers_triggers_seed.sql` seeded the R50 plan as `code = 'pro'`; Production's row was manually updated to `code = 'personal', name = 'Personal'` on `2026-12-05T19:51:42Z`; frontend signup/marketing depend on `personal`.
+- **Resolution:** [`supabase/migrations/20261218001000_009_reconcile_personal_plan.sql`](./supabase/migrations/20261218001000_009_reconcile_personal_plan.sql) applied to Staging. Verified Staging `plans` now has `free` (R0/5), `personal` (R5000c/300), inactive non-public `team`; legacy `pro` absent. **Not applied to Production** (Production already has `personal`; production migration requires approved release per `AGENTS.md`).
 
-## 4. Current Blockers & What the User Must Provide (R0 Budget)
+### 3.3 Security & RLS Hardening (`010`) — Applied & Verified on Staging
+[`supabase/migrations/20261218002000_010_security_and_rls_hardening.sql`](./supabase/migrations/20261218002000_010_security_and_rls_hardening.sql) was inspected statement-by-statement and applied to Staging:
+1. **`private.profile_delete_cleanup()` privilege leak fixed:** Before `010`, `anon_exec = true` and `auth_exec = true`; after `010`, both `false`, `service_role` granted, trigger still fires correctly (verified by `deleteUser` cascade test and sole-owner guard test).
+2. **Paystack customer lookup index added:** `subscriptions_provider_customer_idx` on `(billing_provider, external_customer_id) where external_customer_id is not null` exists and was exercised by the subscription lookup test.
+3. **Duplicate permissive RLS policies consolidated:** Before `010`, the 10 flagged tables had 2–3 permissive `SELECT` policies for `authenticated`. After `010`, every `public` table has at most one permissive `SELECT` policy for `authenticated`; `plans` and `system_incidents` have separate `anon` + `authenticated` policies preserving prior visibility; all `OR`-combined predicates match the original policy semantics exactly.
+4. **Privilege boundary verified after `010`:** `anon` can only read `plans`, `maintenance_status`, `feature_flags`, `system_incidents`; `complete_scan`, `fail_scan`, `store_scan_content`, `private.purge_expired_data()`, `private.profile_delete_cleanup()` are non-executable by `anon`/`authenticated`; only the intended RLS helper functions in `private` are executable by `authenticated`; `anon` has no `USAGE` on schema `private`; all `SECURITY DEFINER` functions set `search_path = ''`.
 
-### Why We Did Not Create a Cloud Staging Project Automatically
-Read-only inspection via Supabase MCP confirmed:
-- Organization `oqcnxfqfijdhmiropbnj` (`MenuTap`) is on **`tier_free`** (R0).
-- `tier_free` allows **maximum 2 active projects** and does not support Supabase Branching.
-- Both free slots are currently occupied:
-  1. `vkagegmbvixoxawprfwq` (`phishguard`, `eu-west-2`) — **Production (DO NOT TOUCH)**
-  2. `azkrnnkffiotncpygvna` (`eu-west-1`) — **Separate MenuQR project (`restaurants`, `menu_categories`, `menu_items`) — DO NOT TOUCH**
-- Creating a 3rd project under `MenuTap` would violate the **R0 budget** or fail the free-tier limit.
-
-### Exact R0 Options & Credentials Needed From You
-Choose **one** of these R0 staging paths:
-1. **Option A — Free Cloud Staging (Recommended, R0):**
-   - Create a second free Supabase organization (or, if `azkrnnkffiotncpygvna` MenuQR is disposable, pause/delete it in Supabase Dashboard to free slot 2).
-   - Create project `phishguard-staging` in `eu-west-2` (Free tier).
-   - Put the Staging values in a gitignored `.env.staging` file (and Vercel Preview env vars, never in chat):
-     - `STAGING_SUPABASE_URL`
-     - `STAGING_SUPABASE_ANON_KEY`
-     - `STAGING_SUPABASE_SERVICE_ROLE_KEY`
-   - Optionally connect the Staging project to Supabase MCP if you want AI agents to run migrations `001`–`010` directly on Staging.
-2. **Option B — Free Local Docker + Supabase CLI (R0):**
-   - Install Docker Desktop locally so OpenCode/Antigravity can run `npx supabase init` + `npx supabase start` for zero-cost local Postgres testing.
-
-**Also needed for upcoming phases (placed directly in `.env.staging`/`.env.local`/Vercel Preview, never in chat):**
-- **GitHub remote URL** (`PG-001` CI/CD).
-- **Cloudflare Turnstile** free test widget keys (`PG-102`).
-- **Paystack Test Mode** keys (`sk_test_...`, `pk_test_...`, test R50/month plan code) (`PG-301`).
+### 3.4 Open Follow-ups (Not Blocking Staging)
+1. **HaveIBeenPwned leaked-password protection:** requires Supabase Pro (HTTP 402 on Free). Deferred under R0; Production was not modified.
+2. **`private.effective_plan()` grace-period gap for `PG-301`:** `past_due` currently falls back to `free` immediately instead of using `billing_grace_days`; handle in Paystack webhook state mapping or a later migration.
+3. **`scans_delete_own` org-scan policy for `PG-501`:** submitting user can delete their own scan even when `organisation_id IS NOT NULL`; review/restrict before v2.2 org launch.
+4. **`contact_messages` retention:** `008` hardcodes `'365 days'` inside `private.purge_expired_data()` instead of reading `platform_settings`.
+5. **4 deny-all RLS tables (intentional):** `private.invitation_tokens`, `public.billing_events`, `public.platform_admins`, `public.scan_contents` have RLS enabled with zero policies (`service_role` / `SECURITY DEFINER` only).
 
 ---
 
-## 5. Next Recommended Actions (For OpenCode / Antigravity)
+## 4. Completed Work (Do Not Repeat)
 
-1. **Once user provides Staging target / `.env.staging`:**
-   - Apply migrations `001`–`010` to **Staging** (never Production).
-   - Run `supabase/verify_schema.sql` on Staging.
-   - Run `npm run seed:staging` and `npm run test:db` (`tests/db.integration.test.js`) and confirm **100% pass** before marking `PG-002` / `PG-003` done.
-   - Enable HaveIBeenPwned leaked password protection in Staging & Production Supabase Auth settings.
-2. **Complete `PG-001` & `PG-004`:** Add ESLint/Prettier + `.github/workflows/ci.yml` + structured logger + DB readiness probe in `/api/health`.
-3. **Proceed to Phase 1 (`PG-101`–`PG-104`)** once Phase 0 exit checks are verified green on Staging.
+- **Phase 0 Repo & Handover (`PG-001` partial):** Git initialized (`main` + `develop`), `.gitignore` verified excluding `.env.local` and `.env.staging`, handover docs maintained.
+- **Staging Provisioning & Migrations (`PG-002` partial/completed on Staging):**
+  - Created free-tier `phishguard-staging` (`ghmjcrqqwhltplqgmjsa`, `eu-west-2`) with Management API; fetched keys into gitignored `.env.staging`.
+  - Applied migrations `001`–`008`, then `009`, then `010` to Staging with zero errors.
+  - Ran [`supabase/verify_schema.sql`](./supabase/verify_schema.sql): **PASSED** (20 RLS tables, `personal` plan reconciled, privileges/policies clean, cron job present).
+  - Deeper catalog checks: `65` indexes, `25` non-internal triggers, `41` functions, `109` constraints, `38` policies; all `SECURITY DEFINER` functions have `search_path = ''`; Staging Auth `password_min_length = 8`, `mailer_autoconfirm = false`, TOTP MFA working.
+- **Synthetic Staging Seed (`PG-003`):**
+  - Ran `npm run seed:staging` (Auth users `alice.staging@example.test`, `bob.staging@example.test`; Karoo Primary School (Staging) org; 3 completed scans/reports via real RPC pipeline) and `supabase/seed.staging.sql` (1 system notification, 2 contact messages).
+  - Dataset is 100% synthetic (`.test` / `.example` domains only); zero Production data copied.
+- **Live DB Integration Tests (`PG-003` COMPLETE):**
+  - Expanded [`tests/db.integration.test.js`](./tests/db.integration.test.js) and ran `npm run test:db` against live Staging: **5/5 tests passing, 0 skipped** (`tests 5`, `pass 5`, `fail 0`, `skipped 0`).
+  - Coverage: plans reconciliation; profile bootstrap; user isolation (profiles, subscriptions, usage, scans, reports, audit logs); organisation isolation & cross-tenant RPC/RLS blocks; scan creation/completion; concurrent scan quota (8 parallel vs 5 limit); failed-scan refunds; subscription lookup/upgrade/index/fallback; user deletion cleanup; last-owner guard; platform role permissions with `aal1` vs `aal2` TOTP and inactive-admin revocation.
+  - Offline suite `npm test`: **29/29 passing** (0 skipped).
+- **No application runtime code modified:** `src/`, `api/`, `engine/` untouched.
+
+---
+
+## 5. Remaining Blockers & What the User Must Provide (R0 Budget)
+
+1. **GitHub Remote & CI (`PG-001`):** Create/link GitHub repo remote install actions secrets; ESLint + Prettier + `.github/workflows/ci.yml` still to add locally.
+2. **Turnstile Keys & Rate-Limit Store (`PG-102`):** Create free Cloudflare Turnstile test widget keys and confirm rate-limit backing store (Upstash Redis free tier via Vercel Marketplace vs Supabase table).
+3. **Paystack Sandbox Keys (`PG-301`):** Provide Paystack Test Mode keys (`sk_test_...`, `pk_test_...`, test R50/month plan code) in `.env.staging`/`.env.local` and Vercel Preview — never in chat or Git.
+4. **HaveIBeenPwned Protection (R0 conflict):** Paid Supabase feature; keep off on Free Staging/Production unless the organisation upgrades (requires explicit approval).
+5. **Production Migration Apply (`009`–`010`):** Must wait for approved Staging-verified PR/merge process; do not apply ad hoc to Production.
+
+---
+
+## 6. Next Recommended Actions
+
+1. **Optionally revoke the staging Management API PAT** used for tonight's setup (it lives only in `.env.staging`; keep it scoped or regenerate as needed).
+2. **Complete `PG-001`:** Add ESLint + Prettier, `.github/workflows/ci.yml` running `npm test` and `npm run build`; link GitHub remote.
+3. **Complete `PG-004`:** Structured PII-free request logger + real DB readiness probe in `/api/health`; add `.env.staging`-based Staging env parity checklist.
+4. **Proceed to Phase 1 (`PG-101`–`PG-104`)** using Staging project `ghmjcrqqwhltplqgmjsa` and `.env.staging` credentials.
+5. **Reference:** See [`HANDOVER.md`](./HANDOVER.md) for the full staging handover record and [`docs/DATABASE.md`](./docs/DATABASE.md) for detailed verification/test evidence.
