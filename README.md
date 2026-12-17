@@ -3,6 +3,8 @@
 One project, one domain: the **public marketing site** (`/`), the **private scanner app** (`/app/*`) and the
 **serverless API** (`/api/*`), all backed by Supabase.
 
+> **AI / contributor onboarding:** Before editing, read [`AI_START_HERE.md`](./AI_START_HERE.md) first, then [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) and [`AGENTS.md`](./AGENTS.md). If resuming interrupted work, read [`HANDOVER.md`](./HANDOVER.md). These docs cover OpenCode, Cursor AI, Google Antigravity (and other compatible agents), token-efficient startup, production-safety rules, and current task state.
+
 ```
 src/marketing/   public pages (from the Figma design): home, features, how it works, pricing, about, contact, privacy, terms
 src/pages/auth/  login, signup, password reset, two-factor challenge

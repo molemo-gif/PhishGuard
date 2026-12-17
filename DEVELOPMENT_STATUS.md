@@ -5,6 +5,8 @@
 **Current Phase:** **Phase 0 — Staging Database Operational** *(Staging `phishguard-staging` provisioned on Free plan; migrations `001`–`010` applied, verified, seeded and integration-tested; `PG-003` complete. Remaining Phase 0: `PG-001` ESLint/Prettier + CI, `PG-004` health probe/logging, and `PG-002` items blocked by the Free plan or by Production change approval.)*  
 **Production Safety Status:** **Production (`vkagegmbvixoxawprfwq`, `eu-west-2`) untouched** — no DDL, data, or auth-setting changes were made to Production; zero application runtime code modified; zero secrets committed or printed.
 
+> **Documentation map:** New sessions start with [`AI_START_HERE.md`](./AI_START_HERE.md) → [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) → [`AGENTS.md`](./AGENTS.md). This file remains the detailed Phase 0 / Staging database narrative and B1–B5 decision record; see [`docs/DATABASE.md`](./docs/DATABASE.md) for DB reference/evidence and [`AI_CHANGELOG.md`](./AI_CHANGELOG.md) for chronological milestones.
+
 ---
 
 ## 1. Locked Stakeholder Decisions (B1–B5)
@@ -91,4 +93,4 @@
 2. **Complete `PG-001`:** Add ESLint + Prettier, `.github/workflows/ci.yml` running `npm test` and `npm run build`; link GitHub remote.
 3. **Complete `PG-004`:** Structured PII-free request logger + real DB readiness probe in `/api/health`; add `.env.staging`-based Staging env parity checklist.
 4. **Proceed to Phase 1 (`PG-101`–`PG-104`)** using Staging project `ghmjcrqqwhltplqgmjsa` and `.env.staging` credentials.
-5. **Reference:** See [`HANDOVER.md`](./HANDOVER.md) for the full staging handover record and [`docs/DATABASE.md`](./docs/DATABASE.md) for detailed verification/test evidence.
+5. **Reference:** See [`HANDOVER.md`](./HANDOVER.md) for the live session handover, [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) for current state/next task, and [`docs/DATABASE.md`](./docs/DATABASE.md) for detailed staging verification/test evidence.

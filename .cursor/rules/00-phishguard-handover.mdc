@@ -1,0 +1,29 @@
+---
+description: "PhishGuard startup, token-efficiency, and handover rules — load before any task"
+globs: "**/*"
+alwaysApply: true
+---
+
+# PhishGuard — Start Here (Cursor)
+
+Before planning, editing, or running commands:
+
+1. Read `AI_START_HERE.md` first.
+2. Read `AI_PROJECT_STATE.md` second.
+3. Read `AGENTS.md` for permanent engineering, security, database, and git rules.
+4. Check `git status --short --branch` and `git log --oneline -5`.
+5. If resuming unfinished work, read `HANDOVER.md`. Consult detailed docs (`TASKS.md`, `docs/DATABASE.md`, `DEVELOPMENT_STATUS.md`, `AI_CHANGELOG.md`) only when relevant to the current task.
+
+Key non-negotiables:
+
+- **R0 budget only**; never upgrade Supabase or add paid services without explicit approval.
+- **Never modify Production** Supabase `vkagegmbvixoxawprfwq`. Use Staging `ghmjcrqqwhltplqgmjsa` (credentials only in gitignored `.env.staging`) or local DB. Never weaken/disable RLS.
+- **Never commit or print secrets/passwords/service-role keys/PATs**; `.env.local` and `.env.staging` are gitignored.
+- **No live payments**; Paystack remains test/sandbox only.
+- **Do not overwrite another agent's unfinished work.** Update `HANDOVER.md` before stopping; update `TASKS.md` + `AI_PROJECT_STATE.md` on task-state changes; append milestones to `AI_CHANGELOG.md` when relevant.
+
+## Specialist agent rules in Cursor
+
+Specialist rules live in `.cursor/rules/<agent-id>.mdc` and have `alwaysApply: false` — they are **not** automatically active. The Owner and Supporting Agents columns in `TASKS.md` map to `<agent-id>`. For specialist work, explicitly reference/attach the rule (for example `@engineering-database-reliability-engineer`) or read `.cursor/rules/<agent-id>.mdc` directly. If a specialist is unavailable, follow `AGENTS.md` and the task acceptance criteria.
+
+Equivalent specialist definitions exist for OpenCode (`.opencode/agents/<agent-id>.md`), Antigravity (`.agents/skills/<agent-id>/SKILL.md`), GitHub Copilot (`.github/agents/<agent-id>.md`) and Codex (`.codex/agents/<agent-id>.toml`).

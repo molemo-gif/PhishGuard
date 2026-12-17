@@ -1,5 +1,7 @@
 # Database Reference (`phishguard`, PostgreSQL 17.12, `eu-west-2`)
 
+> **Project onboarding/state:** start with [`AI_START_HERE.md`](../AI_START_HERE.md) → [`AI_PROJECT_STATE.md`](../AI_PROJECT_STATE.md) → [`AGENTS.md`](../AGENTS.md). This file is the detailed database reference and Staging verification record.
+
 All 20 tables (`19` in `public`, `1` in `private.invitation_tokens`) have Row Level Security (`RLS`) enabled. Browsers use the publishable key + user JWT; sensitive mutations run via `SECURITY DEFINER` RPCs or server-side `service_role`.
 
 ## Environments

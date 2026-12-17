@@ -1,8 +1,9 @@
 # PhishGuard — Task Backlog & Dependency Matrix
 
+> **Startup:** Read [`AI_START_HERE.md`](./AI_START_HERE.md) first, then [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) and [`AGENTS.md`](./AGENTS.md). On any status change update this file **and** `AI_PROJECT_STATE.md`; log milestones in `AI_CHANGELOG.md`; update `HANDOVER.md` before stopping.
 > **Workflow Rule (`Jira Workflow Steward`):** Branch from `develop` using `feature/PG-###-slug` or `bugfix/PG-###-slug`. Use atomic commits formatted as `<gitmoji> PG-###: short description`.
 > **Legend:** `[x]` Done · `[~]` Partially Complete · `[ ]` Not Started
-> **Agents:** Owners map directly to `.opencode/agents/<name>.md` (OpenCode) and `.agents/skills/<name>/SKILL.md` (Antigravity).
+> **Agents:** Owner/supporting IDs map directly to `.opencode/agents/<name>.md` (OpenCode), `.cursor/rules/<name>.mdc` (Cursor AI — reference/attach explicitly; specialist rules have `alwaysApply: false`), `.agents/skills/<name>/SKILL.md` (Antigravity — activate/reference explicitly), `.github/agents/<name>.md` (GitHub Copilot) and `.codex/agents/<name>.toml` (Codex). Do not assume every environment auto-discovers specialist agents; if unavailable, follow `AGENTS.md` + acceptance criteria directly.
 
 ---
 
