@@ -107,13 +107,13 @@ All tasks in [`TASKS.md`](./TASKS.md) are owned by specialist agents defined in 
    - All schema development, seed changes, and integration tests **MUST run against Staging or a local Postgres/Supabase instance**.
 2. **Schema-as-Code:**
    - Baseline migrations `001`–`008` are stored in `supabase/migrations/`.
-   - **Known Schema Drift:** `002_helpers_triggers_seed.sql` seeds the R50 plan with `code = 'pro'`, while live `public.plans` currently has `code = 'personal'` (matching `SignupPage.jsx`). Reconcile this in a `009` migration tested on Staging first.
+   - **Known Schema Drift:** `002_helpers_triggers_seed.sql` seeds the R50 plan with `code = 'pro'`, while live `public.plans` was updated manually on `2026-12-05` to `code = 'personal'` (matching `SignupPage.jsx`). Migrations `009_reconcile_personal_plan.sql` and `010_security_and_rls_hardening.sql` are authored in `supabase/migrations/` (**unapplied to production, pending Staging test verification**).
    - All new DB changes must be added as sequential SQL migrations under `supabase/migrations/`.
 3. **Database Security Baseline (from live Supabase Advisors):**
    - Keep RLS enabled on every table (`public.*` and `private.*`).
    - Audit all 14 `SECURITY DEFINER` RPCs in `public` executable by `authenticated` (`set search_path = ''`, explicit `auth.uid()` / `aal2` / membership checks).
    - Enable **HaveIBeenPwned leaked password protection** in Supabase Auth settings.
-   - Consolidate redundant `multiple_permissive_policies` on `SELECT` where safe (`PG-002`).
+   - Consolidate redundant `multiple_permissive_policies` on `SELECT` (`010_security_and_rls_hardening.sql`).
 
 ---
 
@@ -121,6 +121,8 @@ All tasks in [`TASKS.md`](./TASKS.md) are owned by specialist agents defined in 
 
 - **Current Baseline Commands:**
   - `npm test` → runs `node --test "engine/test/*.test.js" "api/_lib/*.test.js"` (currently **29/29** passing; API tests use `fakeDeps` mocks).
+  - `npm run test:db` → runs `tests/db.integration.test.js` against Staging (`STAGING_SUPABASE_*` env vars; skips automatically when Staging isn't configured; hard-blocks Production `vkagegmbvixoxawprfwq`).
+  - `npm run seed:staging` → runs `scripts/seed-staging.mjs` to populate synthetic Staging users/orgs/scans (hard-blocks Production).
   - `npm run build` → runs `vite build` (verify zero build errors; watch `chunkSizeWarningLimit: 700`).
   - `npm run dev` → runs local web (`:5173`) + Express API (`:3001`) against `.env.local`.
 - **Mandatory Additions Before `v2.1` Release:**

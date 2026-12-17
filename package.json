@@ -13,7 +13,9 @@
     "dev:api": "node scripts/dev-api.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test \"engine/test/*.test.js\" \"api/_lib/*.test.js\""
+    "test": "node --test \"engine/test/*.test.js\" \"api/_lib/*.test.js\"",
+    "test:db": "node --test \"tests/db.integration.test.js\"",
+    "seed:staging": "node scripts/seed-staging.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.0",
