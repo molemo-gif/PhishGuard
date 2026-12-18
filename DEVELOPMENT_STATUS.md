@@ -1,9 +1,9 @@
 # PhishGuard — Development Status & Handover Log
 
-**Last Updated:** 2026-12-18  
+**Last Updated:** 2026-12-19  
 **Current Branch:** `develop`  
-**Current Phase:** **Phase 0 — Staging Database Operational** *(Staging `phishguard-staging` provisioned on Free plan; migrations `001`–`010` applied, verified, seeded and integration-tested; `PG-003` complete. Remaining Phase 0: `PG-001` ESLint/Prettier + CI, `PG-004` health probe/logging, and `PG-002` items blocked by the Free plan or by Production change approval.)*  
-**Production Safety Status:** **Production (`vkagegmbvixoxawprfwq`, `eu-west-2`) untouched** — no DDL, data, or auth-setting changes were made to Production; zero application runtime code modified; zero secrets committed or printed.
+**Current Phase:** **Phase 0 — Staging Database Operational & Observability Ready** *(Staging `phishguard-staging` provisioned on Free plan; migrations `001`–`010` applied, verified, seeded and integration-tested; `PG-003` and `PG-004` complete. Remaining Phase 0: `PG-001` ESLint/Prettier + CI workflow / `main` protection, and `PG-002` items blocked by the Free plan or by Production change approval.)*  
+**Production Safety Status:** **Production (`vkagegmbvixoxawprfwq`, `eu-west-2`) untouched** — no DDL, data, auth-setting, config, or secret changes were made to Production. PG-004 modified API runtime code (`api/`) only for logging/health readiness; zero secrets committed or printed.
 
 > **Documentation map:** New sessions start with [`AI_START_HERE.md`](./AI_START_HERE.md) → [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) → [`AGENTS.md`](./AGENTS.md). This file remains the detailed Phase 0 / Staging database narrative and B1–B5 decision record; see [`docs/DATABASE.md`](./docs/DATABASE.md) for DB reference/evidence and [`AI_CHANGELOG.md`](./AI_CHANGELOG.md) for chronological milestones.
 
@@ -72,14 +72,19 @@
 - **Live DB Integration Tests (`PG-003` COMPLETE):**
   - Expanded [`tests/db.integration.test.js`](./tests/db.integration.test.js) and ran `npm run test:db` against live Staging: **5/5 tests passing, 0 skipped** (`tests 5`, `pass 5`, `fail 0`, `skipped 0`).
   - Coverage: plans reconciliation; profile bootstrap; user isolation (profiles, subscriptions, usage, scans, reports, audit logs); organisation isolation & cross-tenant RPC/RLS blocks; scan creation/completion; concurrent scan quota (8 parallel vs 5 limit); failed-scan refunds; subscription lookup/upgrade/index/fallback; user deletion cleanup; last-owner guard; platform role permissions with `aal1` vs `aal2` TOTP and inactive-admin revocation.
-  - Offline suite `npm test`: **29/29 passing** (0 skipped).
-- **No application runtime code modified:** `src/`, `api/`, `engine/` untouched.
+  - Offline suite `npm test`: **29/29 passing** (0 skipped) at the PG-003 milestone.
+- **Observability & Health Readiness (`PG-004` COMPLETE, 2026-12-19, commit `550f0d5`):**
+  - Added `api/_lib/logger.js` (PII-free one-line JSON request logging, `X-Request-Id`, duration/status, scrubber, `captureError()` error-tracking hook + optional `logger.setErrorTracker()`), wrapped all default API handlers, and replaced raw API `console.error` calls.
+  - Rebuilt `GET /api/health` (`api/health.js`) as a real readiness probe (`plans` table read, 2,500 ms abortable timeout; `200` reachable, safe `503` unreachable/unconfigured, `405` non-GET); verified against Staging with HTTP 200 `database.ok: true`.
+  - Added `docs/OBSERVABILITY.md` (logging/error hook/health contract + Staging-vs-Production environment parity checklist) and 18 tests in `api/_lib/observability.test.js`.
+  - `npm test` **47/47 passing**, `npm run test:db` **5/5 passing** on Staging, `npm run build` passes (existing `AdminTestingPage` chunk warning). No DB migrations, no Production changes.
+- **Runtime code scope:** PG-003 milestone did not touch `src/`, `api/`, or `engine/`; PG-004 changed `api/` and `api/_lib/` only (no frontend `src/`, engine, migration, or Production changes).
 
 ---
 
 ## 5. Remaining Blockers & What the User Must Provide (R0 Budget)
 
-1. **GitHub Remote & CI (`PG-001`):** Create/link GitHub repo remote install actions secrets; ESLint + Prettier + `.github/workflows/ci.yml` still to add locally.
+1. **GitHub CI & protection (`PG-001`):** GitHub remote `origin` is now configured (`https://github.com/molemo-gif/PhishGuard.git`, branches tracking remote); ESLint + Prettier, `.github/workflows/ci.yml`, CI secrets confirmation, and `main` branch protection still to add/verify locally/remotely.
 2. **Turnstile Keys & Rate-Limit Store (`PG-102`):** Create free Cloudflare Turnstile test widget keys and confirm rate-limit backing store (Upstash Redis free tier via Vercel Marketplace vs Supabase table).
 3. **Paystack Sandbox Keys (`PG-301`):** Provide Paystack Test Mode keys (`sk_test_...`, `pk_test_...`, test R50/month plan code) in `.env.staging`/`.env.local` and Vercel Preview — never in chat or Git.
 4. **HaveIBeenPwned Protection (R0 conflict):** Paid Supabase feature; keep off on Free Staging/Production unless the organisation upgrades (requires explicit approval).
@@ -89,8 +94,8 @@
 
 ## 6. Next Recommended Actions
 
-1. **Optionally revoke the staging Management API PAT** used for tonight's setup (it lives only in `.env.staging`; keep it scoped or regenerate as needed).
-2. **Complete `PG-001`:** Add ESLint + Prettier, `.github/workflows/ci.yml` running `npm test` and `npm run build`; link GitHub remote.
-3. **Complete `PG-004`:** Structured PII-free request logger + real DB readiness probe in `/api/health`; add `.env.staging`-based Staging env parity checklist.
-4. **Proceed to Phase 1 (`PG-101`–`PG-104`)** using Staging project `ghmjcrqqwhltplqgmjsa` and `.env.staging` credentials.
-5. **Reference:** See [`HANDOVER.md`](./HANDOVER.md) for the live session handover, [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) for current state/next task, and [`docs/DATABASE.md`](./docs/DATABASE.md) for detailed staging verification/test evidence.
+1. **Optionally revoke the staging Management API PAT** used for setup (it lives only in `.env.staging`; keep it scoped or regenerate as needed).
+2. **Complete `PG-001`:** Add ESLint + Prettier, `.github/workflows/ci.yml` running lint, `npm test` and `npm run build`; confirm CI secrets and protect `main` (`origin` already configured).
+3. **Start `PG-101` (Auth & MFA Defect Fixes):** Fix `MfaChallengePage.jsx` render-body navigation, `RedirectIfAuthed` `mfaPending` handling, suspended-account UI block in `AuthProvider.jsx`, MFA state sync, and MFA recovery path.
+4. **Proceed to remaining Phase 1 (`PG-102`–`PG-104`)** using Staging project `ghmjcrqqwhltplqgmjsa` and `.env.staging` credentials; `PG-004` observability/health readiness is complete (see `docs/OBSERVABILITY.md`).
+5. **Reference:** See [`HANDOVER.md`](./HANDOVER.md) for the live session handover, [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md) for current state/next task, [`docs/DATABASE.md`](./docs/DATABASE.md) for detailed staging verification/test evidence, and [`docs/OBSERVABILITY.md`](./docs/OBSERVABILITY.md) for logging/health/env parity.

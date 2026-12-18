@@ -79,7 +79,7 @@ Executed 2026-12-18 against Staging with `STAGING_SUPABASE_*` loaded from `.env.
 4. Subscription lookup: `personal` plan readable, bootstrap Free subscription, service-role upgrade to `personal` reflected by `get_usage_summary` (`R50`, `300` scans), lookup by `(billing_provider, external_customer_id)` via index from `010`, cross-user subscription read blocked, cancelled and lapsed-beyond-grace subscriptions fall back to Free.
 5. Platform role permissions: active `super_admin` with `aal1` gets `null` and `admin_overview` forbidden; TOTP enroll/challenge/verify produces `aal2` JWT; `get_my_platform_role` returns `super_admin` at `aal2`; `admin_overview`/`admin_scan_stats` work; suspend blocks user `start_scan` (`account_suspended`) and reactivation restores access; deactivating `platform_admins.is_active` revokes role even at `aal2`.
 
-Offline suite `npm test` also passes **29/29** (13 engine + 16 mocked API tests; no DB required).
+Offline suite `npm test` also passes **47/47** after PG-004 (29 baseline engine/API tests + 18 observability/health tests; no DB required; was 29/29 at the PG-003 milestone).
 
 ## Known Follow-ups (Not Blocking Staging)
 - Apply migrations `009`–`010` to Production only after an approved, Staging-verified release (per `AGENTS.md`); Production was not touched during this setup.

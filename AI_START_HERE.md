@@ -1,6 +1,6 @@
 # PhishGuard — AI Start Here
 
-**Last updated:** 2026-12-18 · **Read this first**, then [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md), then [`AGENTS.md`](./AGENTS.md). Only open detailed docs when the current task needs them.
+**Last updated:** 2026-12-19 · **Read this first**, then [`AI_PROJECT_STATE.md`](./AI_PROJECT_STATE.md), then [`AGENTS.md`](./AGENTS.md). Only open detailed docs when the current task needs them.
 
 ---
 
@@ -37,13 +37,13 @@ PhishGuard is a **South Africa–focused SaaS phishing-detection platform** for 
 |---|---|
 | `src/` | React SPA: `src/marketing/` public pages, `src/pages/auth/` auth pages, `src/pages/` app pages, `src/auth/` AuthProvider + guards, `src/app/` contexts, `src/services/`, `src/utils/` |
 | `api/` | Vercel handlers (`scan.js`, `contact.js`, `account-delete.js`, `benchmark.js`, `health.js`) |
-| `api/_lib/` | Server helpers (`deps.js`, `http.js`, `scanService.js`) and mocked unit tests (`api.test.js`) |
+| `api/_lib/` | Server helpers (`deps.js`, `http.js`, `scanService.js`, `logger.js`) and mocked unit tests (`api.test.js`, `observability.test.js`) |
 | `engine/` | `analyzer.js`, `benchmarkRunner.js`, tests in `engine/test/analyzer.test.js` |
 | `supabase/migrations/` | Sequential SQL migrations `001`–`010` (baseline `001`–`008`; Staging-verified `009`–`010`) |
 | `supabase/` | `verify_schema.sql`, `seed.staging.sql` |
 | `tests/` | `db.integration.test.js` — live Staging PostgreSQL integration suite |
 | `scripts/` | `dev.mjs`, `dev-api.mjs`, `seed-staging.mjs`, `scope-figma-css.mjs` |
-| `docs/` | `DATABASE.md` (detailed DB reference + staging verification), `sample-benchmark.csv` (31 samples) |
+| `docs/` | `DATABASE.md` (DB reference + staging verification), `OBSERVABILITY.md` (logging/error hook/health contract + Staging-vs-Production env parity checklist), `sample-benchmark.csv` (31 samples) |
 | Root docs | `AI_START_HERE.md`, `AI_PROJECT_STATE.md`, `AI_CHANGELOG.md`, `HANDOVER.md`, `AGENTS.md`, `TASKS.md`, `DEVELOPMENT_STATUS.md`, `README.md` |
 | Agent definitions | `.opencode/agents/`, `.cursor/rules/`, `.agents/skills/`, `.github/agents/`, `.codex/agents/` |
 
@@ -52,10 +52,10 @@ PhishGuard is a **South Africa–focused SaaS phishing-detection platform** for 
 ## 4. Git state
 
 - **Active branch:** `develop` (never commit directly to `main`).
-- **Latest product commit:** `f542df6` — `🗄️ PG-002/PG-003: provision staging DB, apply 001-010, seed and expand DB tests` (2026-12-18).
-- **Current HEAD:** the handover documentation commit immediately follows `f542df6` on `develop`; confirm with `git log --oneline -5`.
-- **`main`:** `88e891f` — initial baseline repo + migrations `001`–`008`.
-- **Remote:** none configured yet (`git remote -v` is empty as of 2026-12-18). No CI workflow yet (`.github/agents/` exists but `.github/workflows/` does not).
+- **Latest product commit:** `550f0d5` — `✨ PG-004: add structured API logging, error hook, and DB health probe` (2026-12-19).
+- **Current HEAD:** the PG-004 state-doc update commit immediately follows `550f0d5` on `develop`; confirm with `git log --oneline -5`.
+- **Previous milestones:** `49942ee` multi-AI handover docs; `f542df6` Staging DB provisioned/migrated/seeded/tested; `88e891f` baseline repo + migrations `001`–`008` (`main`).
+- **Remote:** `origin` = `https://github.com/molemo-gif/PhishGuard.git`; `develop` tracks `origin/develop` and `main` tracks `origin/main`. No CI workflow yet (`.github/agents/` exists but `.github/workflows/` does not); `main` protection not verified.
 - **Docs gap found during audit:** `phishguard_project_plan.md` is **not present** in the repository or local workspace. Do not invent its contents; ask the user if it is needed.
 
 ---
@@ -99,7 +99,8 @@ PhishGuard is a **South Africa–focused SaaS phishing-detection platform** for 
 | Understand historical milestones/decisions | [`AI_CHANGELOG.md`](./AI_CHANGELOG.md), [`DEVELOPMENT_STATUS.md`](./DEVELOPMENT_STATUS.md) for detailed Phase 0/database narrative |
 | Work on database schema, RLS, RPCs, seeding, tests | [`docs/DATABASE.md`](./docs/DATABASE.md), `supabase/migrations/`, `supabase/verify_schema.sql`, `supabase/seed.staging.sql`, `scripts/seed-staging.mjs`, `tests/db.integration.test.js` |
 | Work on frontend/auth/UI | `src/`, `TASKS.md` (`PG-101`, `PG-303`, `PG-401`, `PG-402`) |
-| Work on API/security | `api/`, `TASKS.md` (`PG-102`–`PG-104`), `api/_lib/api.test.js` |
+| Work on API/security | `api/`, `TASKS.md` (`PG-102`–`PG-104`), `api/_lib/api.test.js`, `api/_lib/observability.test.js` |
+| Work on logging, error tracking, `/api/health`, env parity | [`docs/OBSERVABILITY.md`](./docs/OBSERVABILITY.md), `api/_lib/logger.js`, `api/health.js`, `api/_lib/observability.test.js` |
 | Work on detection engine | `engine/`, `docs/sample-benchmark.csv`, `TASKS.md` (`PG-201`–`PG-205`) |
 | Work on billing | `TASKS.md` (`PG-301`–`PG-304`), `docs/DATABASE.md` (plans/subscriptions/billing_events), `api/`, `src/pages/BillingPage.jsx` |
 
@@ -119,8 +120,10 @@ PhishGuard is a **South Africa–focused SaaS phishing-detection platform** for 
 ## 8. Baseline commands
 
 ```bash
-npm test            # offline engine + mocked API tests (last verified: 29/29, 0 skipped)
+npm test            # offline engine + mocked API + observability tests (last verified: 47/47, 0 skipped)
 npm run build       # Vite production build (passes; existing AdminTestingPage chunk-size warning)
 npm run test:db     # live Staging PostgreSQL suite (last verified: 5/5, 0 skipped; needs .env.staging)
 npm run seed:staging # synthetic Staging seed (idempotent; hard-blocks Production)
 ```
+
+**Latest verified task:** `PG-004` (Observability & `/api/health` readiness) complete at `550f0d5`. Next recommended task: `PG-101` (Auth & MFA Defect Fixes).

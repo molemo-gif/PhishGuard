@@ -80,3 +80,22 @@ Chronological log (oldest → newest) of milestones another AI needs to know: wh
   - `docs/sample-benchmark.csv` has **31 data rows** (13 URL, 12 SMS, 6 email), not 35 as previously stated in `AGENTS.md`; still well below the 600-row `PG-204` target.
   - `AGENTS.md` still named deleted MenuQR `azkrnnkffiotncpygvna` as occupying a Supabase slot; corrected to Production `vkagegmbvixoxawprfwq` + Staging `ghmjcrqqwhltplqgmjsa`.
   - `npm run build` emits an existing chunk-size warning because `AdminTestingPage` is 1,053.49 kB; tracked by `PG-303`.
+
+---
+
+## 2026-12-19 — PG-004 Observability & `/api/health` Readiness completed
+
+- **AI/agent responsible:** OpenCode (PG-004 takeover after Cursor reached its usage limit; no Cursor PG-004 code was found in the working tree — only pre-existing untracked specialist-agent definitions, which were preserved).
+- **Git commit:** `550f0d5` — `✨ PG-004: add structured API logging, error hook, and DB health probe`; documentation/state update commit immediately follows `550f0d5` on `develop`.
+- **What changed:**
+  - Added `api/_lib/logger.js`: one-JSON-object-per-line logging to stdout/stderr, `withRequestLogging()` wrapper on every default API handler (`scan`, `contact`, `account-delete`, `benchmark`, `health`), safe `X-Request-Id` / UUID correlation ids, query-free paths, request duration/status logging, field allow-listing, and `scrubText()` redaction for emails, bearer/basic credentials, key=value secrets, JWTs, Supabase/Paystack keys, URLs and 6+ digit runs.
+  - Added `captureError()` error-tracking hook: every handled/unhandled API error now emits a scrubbed structured `error` event (replacing scattered `console.error` calls in `api/` and `api/_lib/http.js`) and forwards a sanitized payload to an optional tracker registered via `logger.setErrorTracker()`; tracker failures are swallowed. No third-party SDK added (R0).
+  - Reworked `api/health.js`: `GET` only (other methods `405` with `Allow: GET`); resolves deps and runs a real lightweight database probe (`admin.from("plans").select("code").limit(1)`) with an abortable 2,500 ms timeout; returns `200` only when configured + DB reachable, `503` with a safe generic body when unconfigured/unreachable/timed out; captures probe/config errors without exposing DB messages or env names to clients.
+  - Added `docs/OBSERVABILITY.md`: log schema/events, PII guarantees, error-tracker integration, `/api/health` contract, full Staging-vs-Production environment parity checklist and verification record.
+  - Added `api/_lib/observability.test.js` (18 new tests) covering structured JSON logs, PII scrubbing, request ids, wrapper completion/unhandled-error behavior, error tracker (including throwing/rejecting trackers), wrapped scan handler logging, and all health probe outcomes (reachable, DB error, rejection, timeout/abort, missing config, method not allowed).
+- **Files affected:** `api/_lib/logger.js` (new), `api/_lib/observability.test.js` (new), `docs/OBSERVABILITY.md` (new), `api/_lib/http.js`, `api/health.js`, `api/scan.js`, `api/contact.js`, `api/account-delete.js`, `api/benchmark.js`; state docs updated in the following docs commit.
+- **Tests performed:** `npm test` **47/47 passing, 0 skipped**; `npm run test:db` against Staging `ghmjcrqqwhltplqgmjsa` **5/5 passing, 0 skipped** (~29 s); `npm run build` **passes** (existing `AdminTestingPage` chunk 1,053.49 kB warning, `PG-303`). Manually probed the real Staging database through `buildDeps` with gitignored `.env.staging`: HTTP **200**, `database.ok: true` (warm ~200–228 ms; cold ~835–1,692 ms); Production was not contacted.
+- **Important discoveries:**
+  - `origin` is now configured at `https://github.com/molemo-gif/PhishGuard.git`; `develop` tracks `origin/develop` at `49942ee` and `main` tracks `origin/main` at `88e891f` (docs previously said no remote). No CI workflow exists yet; `PG-001` remains partial for ESLint/Prettier, `.github/workflows/ci.yml`, and `main` protection.
+  - Cold local Staging PostgREST probes took up to ~1.7 s; the health probe timeout was set to 2,500 ms to avoid false `503`s while still failing fast during a real outage.
+  - `vercel.json` CSP `connect-src` still hardcodes the Production Supabase origin; environment-aware CSP remains `PG-103`. Vercel Preview/Production env scopes cannot be verified from the repo, so `docs/OBSERVABILITY.md` records the required parity checklist.

@@ -57,8 +57,8 @@ AI_*.md, HANDOVER.md  Multi-AI startup, project state, changelog and live sessio
 AGENTS.md, TASKS.md   Permanent engineering rules and task backlog/acceptance criteria
 DEVELOPMENT_STATUS.md Detailed Phase 0 / Staging database narrative & B1–B5 decisions
 api/                  Vercel serverless functions (scan, contact, account-delete, benchmark, health)
-api/_lib/             Pure server logic (deps.js, http.js, scanService.js) & mocked unit tests (api.test.js)
-docs/                 DATABASE.md detailed DB reference & sample-benchmark.csv (31 data rows)
+api/_lib/             Pure server logic (deps.js, http.js, scanService.js, logger.js), mocked unit tests (api.test.js, observability.test.js)
+docs/                 DATABASE.md DB reference, OBSERVABILITY.md logging/health/env parity checklist, sample-benchmark.csv (31 rows)
 engine/               Deterministic phishing engine (analyzer.js, benchmarkRunner.js, test/analyzer.test.js)
 scripts/              Local dev runners (dev.mjs, dev-api.mjs), seed-staging.mjs, scope-figma-css.mjs
 src/                  React SPA
@@ -162,8 +162,8 @@ All tasks in [`TASKS.md`](./TASKS.md) are owned by specialist agents. The **Owne
 
 ## 7. Testing Requirements
 
-- **Current Baseline Commands (last verified 2026-12-18):**
-  - `npm test` → runs `node --test "engine/test/*.test.js" "api/_lib/*.test.js"` (**29/29** passing, 0 skipped; API tests use `fakeDeps` mocks).
+- **Current Baseline Commands (last verified 2026-12-19):**
+  - `npm test` → runs `node --test "engine/test/*.test.js" "api/_lib/*.test.js"` (**47/47** passing, 0 skipped; API/observability tests use mocks).
   - `npm run test:db` → runs `tests/db.integration.test.js` against Staging (`STAGING_SUPABASE_*` env vars loaded from `.env.staging`; **5/5** passing, 0 skipped against `ghmjcrqqwhltplqgmjsa`; hard-blocks Production `vkagegmbvixoxawprfwq`).
   - `npm run seed:staging` → runs `scripts/seed-staging.mjs` to populate synthetic Staging users/orgs/scans (hard-blocks Production).
   - `npm run build` → runs `vite build` (passes; existing `AdminTestingPage` chunk-size warning tracked by `PG-303`).
@@ -178,7 +178,7 @@ All tasks in [`TASKS.md`](./TASKS.md) are owned by specialist agents. The **Owne
 
 ## 8. Environment Setup Requirements (Without Secrets)
 
-Create `.env.local` locally by copying `.env.example` (never commit `.env.local`). Staging secrets/keys live only in gitignored `.env.staging` (never commit). Bind **Vercel Preview** strictly to **Staging** values and **Vercel Production** strictly to **Production** values.
+Create `.env.local` locally by copying `.env.example` (never commit `.env.local`). Staging secrets/keys live only in gitignored `.env.staging` (never commit). Bind **Vercel Preview** strictly to **Staging** values and **Vercel Production** strictly to **Production** values; use the parity checklist in [`docs/OBSERVABILITY.md`](./docs/OBSERVABILITY.md).
 
 | Variable | Scope | Environment | Purpose |
 | :--- | :--- | :--- | :--- |
