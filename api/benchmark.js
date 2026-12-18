@@ -3,6 +3,7 @@
 import { runBenchmark } from "../engine/benchmarkRunner.js";
 import { getDeps as defaultGetDeps } from "./_lib/deps.js";
 import { authenticate, json, methodNotAllowed } from "./_lib/http.js";
+import { captureError, withRequestLogging } from "./_lib/logger.js";
 
 export function makeBenchmarkHandler(getDeps = defaultGetDeps) {
   return async function handler(req, res) {
@@ -11,7 +12,7 @@ export function makeBenchmarkHandler(getDeps = defaultGetDeps) {
     try {
       deps = getDeps();
     } catch (err) {
-      console.error("[benchmark] configuration error:", err.message);
+      captureError(err, { event: "benchmark.config_error" });
       return json(res, 500, { ok: false, error: "The server isn't configured yet." });
     }
     const session = await authenticate(req, deps);
@@ -34,10 +35,10 @@ export function makeBenchmarkHandler(getDeps = defaultGetDeps) {
     try {
       return json(res, 200, { ok: true, ...runBenchmark(rows) });
     } catch (err) {
-      console.error("[benchmark] failed:", err);
+      captureError(err, { event: "benchmark.run_failed" });
       return json(res, 500, { ok: false, error: "Benchmark failed." });
     }
   };
 }
 
-export default makeBenchmarkHandler();
+export default withRequestLogging(makeBenchmarkHandler(), "/api/benchmark");

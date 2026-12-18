@@ -1,6 +1,7 @@
 // POST /api/contact: stores a contact-form message (server-side only; the table has no public access).
 import { getDeps as defaultGetDeps } from "./_lib/deps.js";
 import { authenticate, json, methodNotAllowed, str } from "./_lib/http.js";
+import { captureError, withRequestLogging } from "./_lib/logger.js";
 
 const TOPICS = new Set(["general", "business", "education", "billing", "support"]);
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -26,7 +27,7 @@ export function makeContactHandler(getDeps = defaultGetDeps) {
     try {
       deps = getDeps();
     } catch (err) {
-      console.error("[contact] configuration error:", err.message);
+      captureError(err, { event: "contact.config_error" });
       return json(res, 500, { ok: false, error: "The server isn't configured yet." });
     }
 
@@ -35,11 +36,11 @@ export function makeContactHandler(getDeps = defaultGetDeps) {
       .from("contact_messages")
       .insert({ name, email, topic, message, user_id: session?.user?.id ?? null });
     if (error) {
-      console.error("[contact] insert failed:", error);
+      captureError(error, { event: "contact.insert_failed" });
       return json(res, 500, { ok: false, error: "We couldn't send your message. Please try again." });
     }
     return json(res, 200, { ok: true });
   };
 }
 
-export default makeContactHandler();
+export default withRequestLogging(makeContactHandler(), "/api/contact");

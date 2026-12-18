@@ -2,6 +2,7 @@
 // Cascades remove their profile, subscription, usage and personal scans (see the database triggers).
 import { getDeps as defaultGetDeps } from "./_lib/deps.js";
 import { authenticate, json, methodNotAllowed } from "./_lib/http.js";
+import { captureError, withRequestLogging } from "./_lib/logger.js";
 
 export function makeAccountDeleteHandler(getDeps = defaultGetDeps) {
   return async function handler(req, res) {
@@ -10,7 +11,7 @@ export function makeAccountDeleteHandler(getDeps = defaultGetDeps) {
     try {
       deps = getDeps();
     } catch (err) {
-      console.error("[account-delete] configuration error:", err.message);
+      captureError(err, { event: "account_delete.config_error" });
       return json(res, 500, { ok: false, error: "The server isn't configured yet." });
     }
     const session = await authenticate(req, deps);
@@ -26,7 +27,7 @@ export function makeAccountDeleteHandler(getDeps = defaultGetDeps) {
       .eq("role", "owner")
       .eq("status", "active");
     if (ownedError) {
-      console.error("[account-delete] owner lookup failed:", ownedError);
+      captureError(ownedError, { event: "account_delete.owner_lookup_failed" });
       return json(res, 500, { ok: false, error: "We couldn't delete your account. Please try again." });
     }
     for (const { organisation_id } of owned || []) {
@@ -48,11 +49,11 @@ export function makeAccountDeleteHandler(getDeps = defaultGetDeps) {
 
     const { error } = await deps.admin.auth.admin.deleteUser(uid);
     if (error) {
-      console.error("[account-delete] deleteUser failed:", error);
+      captureError(error, { event: "account_delete.delete_user_failed" });
       return json(res, 500, { ok: false, error: "We couldn't delete your account. Please try again." });
     }
     return json(res, 200, { ok: true });
   };
 }
 
-export default makeAccountDeleteHandler();
+export default withRequestLogging(makeAccountDeleteHandler(), "/api/account-delete");

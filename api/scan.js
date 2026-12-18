@@ -5,6 +5,7 @@
 //   4. complete_scan (service role) → saves the result; fail_scan refunds the allowance if saving fails
 import { getDeps as defaultGetDeps } from "./_lib/deps.js";
 import { authenticate, dbErrorResponse, json, methodNotAllowed } from "./_lib/http.js";
+import { captureError, withRequestLogging } from "./_lib/logger.js";
 import { analyse, buildPreview, parseScanRequest, targetDomain, toCompleteScanArgs } from "./_lib/scanService.js";
 
 const contentLength = (payload) =>
@@ -18,7 +19,7 @@ export function makeScanHandler(getDeps = defaultGetDeps) {
     try {
       deps = getDeps();
     } catch (err) {
-      console.error("[scan] configuration error:", err.message);
+      captureError(err, { event: "scan.config_error" });
       return json(res, 500, { ok: false, error: "The server isn't configured yet." });
     }
 
@@ -35,7 +36,7 @@ export function makeScanHandler(getDeps = defaultGetDeps) {
     try {
       result = analyse(parsed);
     } catch (err) {
-      console.error("[scan] engine error:", err);
+      captureError(err, { event: "scan.engine_error" });
       return json(res, 500, { ok: false, error: "PhishGuard could not complete the analysis. Please try again." });
     }
     if (!result?.ok) return json(res, 400, { ok: false, error: result?.error || "That input could not be analysed." });
@@ -53,13 +54,13 @@ export function makeScanHandler(getDeps = defaultGetDeps) {
 
     const { error: completeError } = await deps.admin.rpc("complete_scan", toCompleteScanArgs(scan.id, result));
     if (completeError) {
-      console.error("[scan] complete_scan failed:", completeError);
+      captureError(completeError, { event: "scan.complete_scan_failed" });
       const { error: failError } = await deps.admin.rpc("fail_scan", {
         p_scan_id: scan.id,
         p_reason: "could not save result",
         p_refund: true,
       });
-      if (failError) console.error("[scan] fail_scan also failed:", failError);
+      if (failError) captureError(failError, { event: "scan.fail_scan_failed" });
       return json(res, 500, { ok: false, error: "We couldn't save your scan, so it wasn't counted. Please try again." });
     }
 
@@ -68,4 +69,4 @@ export function makeScanHandler(getDeps = defaultGetDeps) {
   };
 }
 
-export default makeScanHandler();
+export default withRequestLogging(makeScanHandler(), "/api/scan");

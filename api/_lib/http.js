@@ -1,4 +1,5 @@
 // Small helpers shared by every API route.
+import { captureError } from "./logger.js";
 
 export function json(res, status, body, headers = {}) {
   res.setHeader("Cache-Control", "no-store");
@@ -49,6 +50,6 @@ export function dbErrorResponse(res, error) {
     const [status, message] = DB_ERRORS[code];
     return json(res, status, { ok: false, code, error: message });
   }
-  console.error("[api] unexpected database error:", error);
+  captureError(error, { event: "api.database_error" });
   return json(res, 500, { ok: false, error: "Something went wrong on our side. Please try again." });
 }
